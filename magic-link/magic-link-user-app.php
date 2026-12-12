@@ -455,7 +455,7 @@ class Disciple_Tools_Magic_Links_Magic_User_App extends DT_Magic_Url_Base {
                                         phone_numbers.push(phone['value']);
                                     });
 
-                                    jQuery('#form_content_contact_phone_td').html(phone_numbers.length > 0 ? phone_numbers.join(', ') : '');
+                                    jQuery('#form_content_contact_phone_td').text(phone_numbers.length > 0 ? phone_numbers.join(', ') : '');
                                 }
                             } else {
                                 jQuery('#form_content_contact_phone_tr').hide();
