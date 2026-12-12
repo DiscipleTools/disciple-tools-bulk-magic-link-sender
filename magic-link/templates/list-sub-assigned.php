@@ -204,9 +204,9 @@ class Disciple_Tools_Magic_Links_Template_List_Sub_Assigned extends Disciple_Too
                                     }
 
                                     // Generate hidden values to assist downstream processing
-                                    $hidden_values_html = '<input id="form_content_table_field_id" type="hidden" value="' . $field['id'] . '">';
-                                    $hidden_values_html .= '<input id="form_content_table_field_type" type="hidden" value="' . $post_field_type . '">';
-                                    $hidden_values_html .= '<input id="form_content_table_field_template_type" type="hidden" value="' . $field['type'] . '">';
+                                    $hidden_values_html = '<input id="form_content_table_field_id" type="hidden" value="' . esc_attr( $field['id'] ) . '">';
+                                    $hidden_values_html .= '<input id="form_content_table_field_type" type="hidden" value="' . esc_attr( $post_field_type ) . '">';
+                                    $hidden_values_html .= '<input id="form_content_table_field_template_type" type="hidden" value="' . esc_attr( $field['type'] ) . '">';
                                     $hidden_values_html .= '<input id="form_content_table_field_meta" type="hidden" value="">';
 
                                     // Render field accordingly, based on template field type!
