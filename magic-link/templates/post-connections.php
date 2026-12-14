@@ -184,6 +184,9 @@ class Disciple_Tools_Magic_Links_Template_Post_Connections extends DT_Magic_Url_
      * @see DT_Magic_Url_Base()->footer_javascript() for default state
      */
     public function footer_javascript() {
+        if ( ! $this->check_parts_match() ) {
+            return;
+        }
         $this->layout->footer_javascript( $this->parts, $this->items );
     }
 

@@ -300,6 +300,9 @@ class Disciple_Tools_Magic_Links_Template_Single_Record extends DT_Magic_Url_Bas
      * @todo remove if not needed
      */
     public function footer_javascript() {
+        if ( ! $this->check_parts_match() ) {
+            return;
+        }
         $localized_template_field_settings = $this->localized_template_selected_field_settings( $this->template );
         $localized_post_field_settings = $this->localized_post_selected_field_settings( $this->post, $localized_template_field_settings, [ 'ID', 'post_type' ] );
         ?>
