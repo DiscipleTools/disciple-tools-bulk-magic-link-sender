@@ -110,6 +110,46 @@ class Disciple_Tools_Magic_Links_Helper
     }
 
     /**
+     * The template's enabled custom field with this id, or null.
+     */
+    public static function template_custom_field( $template, $field_id ) {
+        foreach ( $template['fields'] ?? [] as $template_field ) {
+            if ( isset( $template_field['id'], $template_field['type'] ) && $template_field['type'] === 'custom' && !empty( $template_field['enabled'] ) && is_scalar( $field_id ) && (string) $template_field['id'] === (string) $field_id ) {
+                return $template_field;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Drops channel keys, link meta ids and location grid meta ids the record does not already hold for this field,
+     * since the theme acts on those ids without checking which record or field they belong to.
+     */
+    public static function scope_field_row_ids( $post_type, $post_id, string $field_key, string $id_key, $values ): array {
+        if ( is_array( $values ) && isset( $values['values'] ) ) {
+            $values = $values['values'];
+        }
+        $post = !empty( $post_id ) ? DT_Posts::get_post( $post_type, (int) $post_id, false, false ) : [];
+        $known_ids = ( !is_wp_error( $post ) && is_array( $post[ $field_key ] ?? null ) ) ? array_map( 'strval', array_column( $post[ $field_key ], $id_key ) ) : [];
+
+        $scoped = [];
+        foreach ( is_array( $values ) ? $values : [] as $value ) {
+            if ( !is_array( $value ) ) {
+                continue;
+            }
+            $id = $value[ $id_key ] ?? null;
+            if ( !empty( $id ) && !in_array( (string) $id, $known_ids, true ) ) {
+                if ( !empty( $value['delete'] ) ) {
+                    continue;
+                }
+                unset( $value[ $id_key ] );
+            }
+            $scoped[] = $value;
+        }
+        return $scoped;
+    }
+
+    /**
      * The user a contact belongs to, only when the user's corresponds_to_contact option points back at it,
      * since the contact's corresponds_to_user meta is editable by anyone who can update the contact.
      */
@@ -130,6 +170,29 @@ class Disciple_Tools_Magic_Links_Helper
             return 0;
         }
         return (int) $parts['post_id'];
+    }
+
+    /**
+     * The link object a user-app key was issued under, from the verified parts; null for keys without one.
+     */
+    public static function verified_link_obj( WP_REST_Request $request, string $root ) {
+        $parts = ( new DT_Magic_URL( $root ) )->verify_rest_endpoint_permissions_on_post( $request, true );
+        $instance_id = is_array( $parts ) ? ( $parts['instance_id'] ?? '' ) : '';
+        if ( empty( $instance_id ) ) {
+            return null;
+        }
+        $link_obj = Disciple_Tools_Bulk_Magic_Link_Sender_API::fetch_option_link_obj( $instance_id );
+        return empty( (array) $link_obj ) ? null : $link_obj;
+    }
+
+    /**
+     * Whether a link lets its holder create records, matching the app pages' "Add New" button.
+     */
+    public static function link_obj_supports_create( $link_obj ): bool {
+        if ( empty( $link_obj ) || !isset( $link_obj->type_config ) ) {
+            return true;
+        }
+        return !empty( $link_obj->type_config->supports_create );
     }
 
     public static function update_user_logged_in_state() {

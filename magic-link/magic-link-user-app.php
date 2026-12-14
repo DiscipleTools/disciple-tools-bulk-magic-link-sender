@@ -894,6 +894,19 @@ class Disciple_Tools_Magic_Links_Magic_User_App extends DT_Magic_Url_Base {
         return ! is_wp_error( $posts ) && in_array( (int) $post_id, array_map( 'intval', array_column( $posts['posts'] ?? [], 'ID' ) ), true );
     }
 
+    /**
+     * Fields the link object switches off; the page shows every other field.
+     */
+    private function disabled_link_fields( $link_obj ): array {
+        $disabled = [];
+        foreach ( $link_obj->type_fields ?? [] as $type_field ) {
+            if ( isset( $type_field->id ) && empty( $type_field->enabled ) ) {
+                $disabled[] = $type_field->id;
+            }
+        }
+        return $disabled;
+    }
+
     public function get_post( WP_REST_Request $request ) {
         $params = $request->get_params();
         if ( ! isset( $params['post_id'], $params['parts'], $params['action'], $params['comment_count'], $params['sys_type'] ) ) {
@@ -913,6 +926,8 @@ class Disciple_Tools_Magic_Links_Magic_User_App extends DT_Magic_Url_Base {
             return [ 'success' => false ];
         }
 
+        $disabled_fields = $this->disabled_link_fields( DT_ML_Helper::verified_link_obj( $request, $this->root ) );
+
         // Fetch corresponding contacts post record
         $response = [];
         if ( $params['post_id'] > 0 ){
@@ -925,8 +940,9 @@ class Disciple_Tools_Magic_Links_Magic_User_App extends DT_Magic_Url_Base {
         }
         if ( ! empty( $post ) && ! is_wp_error( $post ) ) {
             $response['success']  = true;
-            $response['post']     = $post;
-            $response['comments'] = ( $post['ID'] > 0 ) ? DT_Posts::get_post_comments( 'contacts', $params['post_id'], false, 'all', [ 'number' => $params['comment_count'] ] ) : [];
+            $response['post']     = array_intersect_key( $post, array_flip( array_diff( [ 'ID', 'post_type', 'name', 'milestones', 'overall_status', 'faith_status', 'contact_phone' ], $disabled_fields ) ) );
+            $comment_count        = min( max( 0, (int) $params['comment_count'] ), 2 );
+            $response['comments'] = ( $post['ID'] > 0 && $comment_count > 0 && ! in_array( 'comments', $disabled_fields, true ) ) ? DT_Posts::get_post_comments( 'contacts', $params['post_id'], false, 'all', [ 'number' => $comment_count ] ) : [];
         } else {
             $response['success'] = false;
         }
@@ -983,8 +999,23 @@ class Disciple_Tools_Magic_Links_Magic_User_App extends DT_Magic_Url_Base {
             }
         }
 
+        $link_obj = DT_ML_Helper::verified_link_obj( $request, $this->root );
+        $disabled_fields = $this->disabled_link_fields( $link_obj );
+        $updates = array_diff_key( $updates, array_flip( $disabled_fields ) );
+        if ( in_array( 'comments', $disabled_fields, true ) ) {
+            unset( $params['comments'] );
+        }
+
         // Update specified post record
         if ( empty( $params['post_id'] ) ) {
+            if ( ! DT_ML_Helper::link_obj_supports_create( $link_obj ) ) {
+                return [
+                    'id' => 0,
+                    'success' => false,
+                    'message' => 'Unable to update/create contact record details!'
+                ];
+            }
+
             // if ID is empty ("0", 0, or generally falsy), create a new post
             $updates['type'] = 'access';
 

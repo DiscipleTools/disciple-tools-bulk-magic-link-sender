@@ -300,6 +300,9 @@ class Disciple_Tools_Magic_Links_Template_Single_Record extends DT_Magic_Url_Bas
      * @todo remove if not needed
      */
     public function footer_javascript() {
+        if ( ! $this->check_parts_match() ) {
+            return;
+        }
         $localized_template_field_settings = $this->localized_template_selected_field_settings( $this->template );
         $localized_post_field_settings = $this->localized_post_selected_field_settings( $this->post, $localized_template_field_settings, [ 'ID', 'post_type' ] );
         ?>
@@ -1091,6 +1094,30 @@ class Disciple_Tools_Magic_Links_Template_Single_Record extends DT_Magic_Url_Bas
         ];
     }
 
+    /**
+     * The link's own record; list templates also reach the records sub-assigned to it or assigned to its user.
+     */
+    private function record_in_scope( $post_id, $token_post_id ): bool {
+        if ( !is_scalar( $post_id ) || !is_scalar( $token_post_id ) || get_post_type( (int) $post_id ) !== $this->post_type ){
+            return false;
+        }
+        if ( (string) $post_id === (string) $token_post_id ){
+            return true;
+        }
+        if ( ( $this->template['type'] ?? '' ) !== 'list-sub-assigned-contacts' ){
+            return false;
+        }
+        $post = DT_Posts::get_post( $this->post_type, (int) $post_id, false, false );
+        if ( is_wp_error( $post ) ){
+            return false;
+        }
+        if ( in_array( (int) $token_post_id, array_column( $post['subassigned'] ?? [], 'ID' ), true ) ){
+            return true;
+        }
+        $user_id = DT_ML_Helper::contact_user_id( $token_post_id );
+        return $user_id && (int) ( $post['assigned_to']['id'] ?? 0 ) === $user_id;
+    }
+
     public function get_post( WP_REST_Request $request ){
         $params = $request->get_params();
         if ( !isset( $params['post_type'], $params['post_id'], $params['parts'], $params['action'], $params['comment_count'] ) ){
@@ -1112,22 +1139,11 @@ class Disciple_Tools_Magic_Links_Template_Single_Record extends DT_Magic_Url_Bas
         // Fetch corresponding post record
         $response = [];
         if ( $params['post_id'] > 0 ){
-            $post = DT_Posts::get_post( $params['post_type'], $params['post_id'], false, false );
-            $verified = false;
-            if ( $params['post_id'] === $params['parts']['post_id'] ){
-                $verified = true;
-            } else if ( in_array( (int) $params['parts']['post_id'], array_column( $post['subassigned'] ?? [], 'ID' ), true ) ){
-                $verified = true;
-            } else {
-                $user_id = DT_ML_Helper::contact_user_id( $params['parts']['post_id'] );
-                if ( $user_id && (int) ( $post['assigned_to']['id'] ?? 0 ) === $user_id ){
-                    $verified = true;
-                }
-            }
-            if ( !$verified ){
+            if ( !$this->record_in_scope( $params['post_id'], $params['parts']['post_id'] ) ){
                 $response['success'] = false;
                 return $response;
             }
+            $post = DT_Posts::get_post( $params['post_type'], $params['post_id'], false, false );
         } else {
             $post = [
                 'ID' => 0,
@@ -1183,10 +1199,13 @@ class Disciple_Tools_Magic_Links_Template_Single_Record extends DT_Magic_Url_Bas
                 case 'text':
                 case 'date':
                 case 'boolean':
-                case 'communication_channel':
                 case 'key_select':
                     $field = dt_recursive_sanitize_array( $field );
                     $updates[$field['id']] = $field['value'];
+                    break;
+                case 'communication_channel':
+                    $field = dt_recursive_sanitize_array( $field );
+                    $updates[$field['id']] = DT_ML_Helper::scope_field_row_ids( $this->post_type, $params['post_id'], $field['id'], 'key', $field['value'] ?? [] );
                     break;
                 case 'multi_select':
                     $field = dt_recursive_sanitize_array( $field );
@@ -1253,6 +1272,8 @@ class Disciple_Tools_Magic_Links_Template_Single_Record extends DT_Magic_Url_Bas
                         $locations[$field['id']]['values'][] = $entry;
                     }
 
+                    $locations[$field['id']]['values'] = DT_ML_Helper::scope_field_row_ids( $this->post_type, $params['post_id'], $field['id'], 'grid_meta_id', $locations[$field['id']]['values'] ?? [] );
+
                     // Package and append to global updates
                     if ( !empty( $locations[$field['id']]['values'] ) ){
                         $updates[$field['id']] = $locations[$field['id']];
@@ -1317,6 +1338,7 @@ class Disciple_Tools_Magic_Links_Template_Single_Record extends DT_Magic_Url_Bas
                                     ];
                                 }
                             }
+                            $links = DT_ML_Helper::scope_field_row_ids( $this->post_type, $params['post_id'], $field['id'], 'meta_id', $links );
                             if ( !empty( $links ) ) {
                                 $updates[$field['id']] = [
                                     'values' => $links,
@@ -1355,19 +1377,7 @@ class Disciple_Tools_Magic_Links_Template_Single_Record extends DT_Magic_Url_Bas
 
             $updated_post = DT_Posts::create_post( $params['post_type'], $updates, false, false );
         } else {
-            $post = DT_Posts::get_post( $params['post_type'], $params['post_id'], false, false );
-            $verified = false;
-            if ( $params['post_id'] === $params['parts']['post_id'] ){
-                $verified = true;
-            } else if ( in_array( (int) $params['parts']['post_id'], array_column( $post['subassigned'] ?? [], 'ID' ), true ) ){
-                $verified = true;
-            } else {
-                $user_id = DT_ML_Helper::contact_user_id( $params['parts']['post_id'] );
-                if ( $user_id && (int) ( $post['assigned_to']['id'] ?? 0 ) === $user_id ){
-                    $verified = true;
-                }
-            }
-            if ( $verified ){
+            if ( $this->record_in_scope( $params['post_id'], $params['parts']['post_id'] ) ){
                 $updated_post = DT_Posts::update_post( $params['post_type'], $params['post_id'], $updates, false, false );
             }
         }
@@ -1383,7 +1393,8 @@ class Disciple_Tools_Magic_Links_Template_Single_Record extends DT_Magic_Url_Bas
         // Handle custom fields by saving them as comments
         $custom_field_comments = [];
         foreach ( $params['fields']['custom'] ?? [] as $field ) {
-            if ( !empty( $field['value'] ) ) {
+            $template_field = DT_ML_Helper::template_custom_field( $this->template, $field['id'] ?? null );
+            if ( !empty( $template_field ) && !empty( $field['value'] ) ) {
                 // Use appropriate sanitization based on field type
                 if ( isset( $field['field_type'] ) && $field['field_type'] === 'textarea' ) {
                     $sanitized_value = sanitize_textarea_field( $field['value'] );
@@ -1392,16 +1403,8 @@ class Disciple_Tools_Magic_Links_Template_Single_Record extends DT_Magic_Url_Bas
                 }
 
                 // Get field label from template configuration
-                $field_label = $field['id']; // Default to ID if label not found
-                if ( isset( $this->template['fields'] ) && is_array( $this->template['fields'] ) ) {
-                    foreach ( $this->template['fields'] as $template_field ) {
-                        if ( (int) $template_field['id'] === $field['id'] && $template_field['type'] === 'custom' ) {
-                            // Support custom field label translations; or simply default to initial label entry.
-                            $field_label = ( ! empty( $template_field['translations'] ) && isset( $template_field['translations'][ determine_locale() ] ) ) ? $template_field['translations'][ determine_locale() ]['translation'] : $template_field['label'];
-                            break;
-                        }
-                    }
-                }
+                // Support custom field label translations; or simply default to initial label entry.
+                $field_label = ( ! empty( $template_field['translations'] ) && isset( $template_field['translations'][ determine_locale() ] ) ) ? $template_field['translations'][ determine_locale() ]['translation'] : ( $template_field['label'] ?? $template_field['id'] );
 
                 $comment = $field_label . ': ' . $sanitized_value;
                 $created_comment = DT_Posts::add_post_comment( $updated_post['post_type'], $updated_post['ID'], $comment, 'comment', [], false );
@@ -1416,8 +1419,8 @@ class Disciple_Tools_Magic_Links_Template_Single_Record extends DT_Magic_Url_Bas
         }
 
         // Next, dispatch submission notification, accordingly; always send by default.
-        if ( $params['send_submission_notifications'] && isset( $updated_post['assigned_to'], $updated_post['assigned_to']['id'], $updated_post['assigned_to']['display'] ) ) {
-            $default_comment = sprintf( __( '%s Updates Submitted', 'disciple_tools' ), $params['template_name'] );
+        if ( ( $this->template['send_submission_notifications'] ?? true ) && isset( $updated_post['assigned_to'], $updated_post['assigned_to']['id'], $updated_post['assigned_to']['display'] ) ) {
+            $default_comment = sprintf( __( '%s Updates Submitted', 'disciple_tools' ), $this->template['name'] ?? '' );
             $submission_comment = '@[' . $updated_post['assigned_to']['display'] . '](' . $updated_post['assigned_to']['id'] . ') ' . $default_comment;
             DT_Posts::add_post_comment( $updated_post['post_type'], $updated_post['ID'], $submission_comment, 'comment', [], false );
         }

@@ -543,8 +543,8 @@ jQuery(function ($) {
 
   function build_magic_link_type_field_html(type_key, id, label, field_type) {
     return `<tr>
-              <input id="ml_main_col_ml_type_fields_table_row_field_type" type="hidden" value="${field_type}">
-              <input id="ml_main_col_ml_type_fields_table_row_field_id" type="hidden" value="${id}">
+              <input id="ml_main_col_ml_type_fields_table_row_field_type" type="hidden" value="${window.lodash.escape(field_type)}">
+              <input id="ml_main_col_ml_type_fields_table_row_field_id" type="hidden" value="${window.lodash.escape(id)}">
               <td>${window.lodash.escape(label)}</td>
               <td><input id="ml_main_col_ml_type_fields_table_row_field_enabled" type="checkbox" ${is_magic_link_type_field_enabled(type_key, id, fetch_link_obj($('#ml_main_col_available_link_objs_select').val())) ? 'checked' : ''}></td>
             </tr>`;

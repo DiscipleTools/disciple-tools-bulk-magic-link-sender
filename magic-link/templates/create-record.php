@@ -946,7 +946,8 @@ class Disciple_Tools_Magic_Links_Template_Create_Record extends DT_Magic_Url_Bas
         }
 
         // Determine the actual record type to create
-        $record_type = $params['record_type'] ?? $this->record_type;
+        $record_type = $this->record_type;
+        $editable_field_settings = DT_ML_Helper::template_editable_field_settings( $this->template, $record_type );
 
         // Prepare record fields for DT_Posts::create_post
         $updates = [];
@@ -961,7 +962,7 @@ class Disciple_Tools_Magic_Links_Template_Create_Record extends DT_Magic_Url_Bas
                 $is_empty = is_array( $value ) && (
                     empty( $value ) || ( count( $value ) === 1 && is_array( $value[0] ?? null ) && empty( $value[0]['value'] ) )
                 );
-                if ( !$is_empty && $params['fields']['dt'][$key] ) {
+                if ( !$is_empty ) {
                     $updates[$key] = $value;
                 }
             }
@@ -969,6 +970,10 @@ class Disciple_Tools_Magic_Links_Template_Create_Record extends DT_Magic_Url_Bas
 
         // Process DT field values using the same approach as create-contact.php
         foreach ( $params['fields']['dt'] ?? [] as $field ) {
+            if ( !is_array( $field ) || !isset( $field['id'] ) || !is_string( $field['id'] ) || !isset( $editable_field_settings[ $field['id'] ] ) ) {
+                continue;
+            }
+            $field['dt_type'] = $editable_field_settings[ $field['id'] ]['type'];
             switch ( $field['dt_type'] ) {
                 case 'text':
                 case 'key_select':

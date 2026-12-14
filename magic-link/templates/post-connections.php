@@ -184,6 +184,9 @@ class Disciple_Tools_Magic_Links_Template_Post_Connections extends DT_Magic_Url_
      * @see DT_Magic_Url_Base()->footer_javascript() for default state
      */
     public function footer_javascript() {
+        if ( ! $this->check_parts_match() ) {
+            return;
+        }
         $this->layout->footer_javascript( $this->parts, $this->items );
     }
 
@@ -211,12 +214,13 @@ class Disciple_Tools_Magic_Links_Template_Post_Connections extends DT_Magic_Url_
 
                         $params = $request->get_params();
 
-                        $permissions = $this->check_permissions( $params['parts']['post_id'], $params['post_id'] );
-                        if ( !$permissions ) {
+                        // Verify the key before running the connection query, so a keyless request learns nothing from it.
+                        $parts = $magic->verify_rest_endpoint_permissions_on_post( $request, true );
+                        if ( empty( $parts ) || !isset( $params['post_id'] ) ) {
                             return false;
                         }
 
-                        return $magic->verify_rest_endpoint_permissions_on_post( $request );
+                        return $this->check_permissions( $parts['post_id'], $params['post_id'] );
                     },
                 ],
             ]
@@ -231,12 +235,13 @@ class Disciple_Tools_Magic_Links_Template_Post_Connections extends DT_Magic_Url_
 
                         $params = $request->get_params();
 
-                        $permissions = $this->check_permissions( $params['parts']['post_id'], $params['post_id'] );
-                        if ( !$permissions ) {
+                        // Verify the key before running the connection query, so a keyless request learns nothing from it.
+                        $parts = $magic->verify_rest_endpoint_permissions_on_post( $request, true );
+                        if ( empty( $parts ) || !isset( $params['post_id'] ) ) {
                             return false;
                         }
 
-                        return $magic->verify_rest_endpoint_permissions_on_post( $request );
+                        return $this->check_permissions( $parts['post_id'], $params['post_id'] );
                     },
                 ],
             ]
@@ -251,12 +256,13 @@ class Disciple_Tools_Magic_Links_Template_Post_Connections extends DT_Magic_Url_
 
                         $params = $request->get_params();
 
-                        $permissions = $this->check_permissions( $params['parts']['post_id'], $params['post_id'] );
-                        if ( !$permissions ) {
+                        // Verify the key before running the connection query, so a keyless request learns nothing from it.
+                        $parts = $magic->verify_rest_endpoint_permissions_on_post( $request, true );
+                        if ( empty( $parts ) || !isset( $params['post_id'] ) ) {
                             return false;
                         }
 
-                        return $magic->verify_rest_endpoint_permissions_on_post( $request );
+                        return $this->check_permissions( $parts['post_id'], $params['post_id'] );
                     },
                 ],
             ]
@@ -271,12 +277,13 @@ class Disciple_Tools_Magic_Links_Template_Post_Connections extends DT_Magic_Url_
 
                         $params = $request->get_params();
 
-                        $permissions = $this->check_permissions( $params['parts']['post_id'], $params['post_id'] );
-                        if ( !$permissions ) {
+                        // Verify the key before running the connection query, so a keyless request learns nothing from it.
+                        $parts = $magic->verify_rest_endpoint_permissions_on_post( $request, true );
+                        if ( empty( $parts ) || !isset( $params['post_id'] ) ) {
                             return false;
                         }
 
-                        return $magic->verify_rest_endpoint_permissions_on_post( $request );
+                        return $this->check_permissions( $parts['post_id'], $params['post_id'] );
                     },
                 ],
             ]
@@ -292,12 +299,19 @@ class Disciple_Tools_Magic_Links_Template_Post_Connections extends DT_Magic_Url_
 
         //set query fields to search for our post_id
         //get related records that have our query fields
+        $query_fields = $this->get_query_fields( $post_id );
+        if ( empty( $query_fields ) ) {
+            return false;
+        }
         $this->items = DT_Posts::list_posts( $this->record_post_type, [
             'limit' => 1000,
             'fields' => [
-                $this->get_query_fields( $post_id )
+                $query_fields
             ]
         ], false );
+        if ( is_wp_error( $this->items ) ) {
+            return false;
+        }
 
         //return true if the post_id in the request is in the list
         foreach ( $this->items['posts'] as $item ) {
@@ -322,7 +336,7 @@ class Disciple_Tools_Magic_Links_Template_Post_Connections extends DT_Magic_Url_
             DT_ML_Helper::update_user_logged_in_state();
         }
 
-        if ( $params['post_type'] !== $this->record_post_type ) {
+        if ( $params['post_type'] !== $this->record_post_type || ( !empty( $params['post_id'] ) && get_post_type( (int) $params['post_id'] ) !== $this->record_post_type ) ) {
             return [ 'success' => false ];
         }
 
@@ -362,7 +376,7 @@ class Disciple_Tools_Magic_Links_Template_Post_Connections extends DT_Magic_Url_
             DT_ML_Helper::update_user_logged_in_state();
         }
 
-        if ( $params['post_type'] !== $this->record_post_type ) {
+        if ( $params['post_type'] !== $this->record_post_type || ( !empty( $params['post_id'] ) && get_post_type( (int) $params['post_id'] ) !== $this->record_post_type ) ) {
             return [
                 'success' => false,
             ];
@@ -396,7 +410,7 @@ class Disciple_Tools_Magic_Links_Template_Post_Connections extends DT_Magic_Url_
                     case 'communication_channel':
                     case 'link':
                         $updates[$field['id']] = [
-                            'values' => $field['value'],
+                            'values' => DT_ML_Helper::scope_field_row_ids( $this->record_post_type, $params['post_id'], $field['id'], $field['type'] === 'link' ? 'meta_id' : 'key', $field['value'] ),
                             'force_values' => true,
                         ];
                         break;
@@ -468,7 +482,7 @@ class Disciple_Tools_Magic_Links_Template_Post_Connections extends DT_Magic_Url_
         // Next, any identified custom fields, are to be added as comments
         foreach ( $params['fields']['custom'] ?? [] as $field ) {
             $field = dt_recursive_sanitize_array( $field );
-            if ( ! empty( $field['value'] ) ) {
+            if ( ! empty( $field['value'] ) && ! empty( DT_ML_Helper::template_custom_field( $this->template, $field['id'] ?? null ) ) ) {
                 $updated_comment = DT_Posts::add_post_comment( $updated_post['post_type'], $updated_post['ID'], $field['value'], 'comment', [], false );
                 if ( empty( $updated_comment ) || is_wp_error( $updated_comment ) ) {
                     return [
@@ -480,8 +494,8 @@ class Disciple_Tools_Magic_Links_Template_Post_Connections extends DT_Magic_Url_
         }
 
         // Next, dispatch submission notification, accordingly; always send by default.
-        if ( isset( $params['send_submission_notifications'] ) && $params['send_submission_notifications'] && isset( $updated_post['assigned_to'], $updated_post['assigned_to']['id'], $updated_post['assigned_to']['display'] ) ) {
-            $default_comment = sprintf( __( '%s Updates Submitted', 'disciple_tools' ), $params['template_name'] );
+        if ( isset( $params['send_submission_notifications'] ) && $params['send_submission_notifications'] && ( $this->template['send_submission_notifications'] ?? true ) && isset( $updated_post['assigned_to'], $updated_post['assigned_to']['id'], $updated_post['assigned_to']['display'] ) ) {
+            $default_comment = sprintf( __( '%s Updates Submitted', 'disciple_tools' ), $this->template['name'] ?? '' );
             $submission_comment = '@[' . $updated_post['assigned_to']['display'] . '](' . $updated_post['assigned_to']['id'] . ') ' . $default_comment;
             DT_Posts::add_post_comment( $updated_post['post_type'], $updated_post['ID'], $submission_comment, 'comment', [], false );
         }
@@ -508,7 +522,11 @@ class Disciple_Tools_Magic_Links_Template_Post_Connections extends DT_Magic_Url_
             DT_ML_Helper::update_user_logged_in_state();
         }
 
-        $post = DT_Posts::get_post( $params['post_type'], $params['post_id'], false, false );
+        if ( get_post_type( (int) $params['post_id'] ) !== $this->record_post_type ) {
+            return [ 'success' => false ];
+        }
+
+        $post = DT_Posts::get_post( $this->record_post_type, $params['post_id'], false, false );
         //$params['comment']
         DT_Posts::add_post_comment( $post['post_type'], $post['ID'], $params['comment'], 'comment', [], false );
 
@@ -535,9 +553,12 @@ class Disciple_Tools_Magic_Links_Template_Post_Connections extends DT_Magic_Url_
 
         $this->post = DT_Posts::get_post( $this->post_type, $params['parts']['post_id'], true, false );
 
+        // Search names only and sort only by the layout's options, so the query can't match or order on hidden fields.
+        $sort = in_array( $params['sort'] ?? '', array_column( ( new Disciple_Tools_Magic_Links_Layout_List_Detail() )->sort_options, 'value' ), true ) ? $params['sort'] : 'name';
         $sorted_items = DT_Posts::list_posts( $this->record_post_type, [
             'text' => $params['text'],
-            'sort' => $params['sort'],
+            'fields_to_search' => [ 'name' ],
+            'sort' => $sort,
             'limit' => 1000,
             'fields' => [
                 $this->get_query_fields( $params['parts']['post_id'] )
