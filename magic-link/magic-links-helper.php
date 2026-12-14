@@ -110,6 +110,34 @@ class Disciple_Tools_Magic_Links_Helper
     }
 
     /**
+     * Drops channel keys, link meta ids and location grid meta ids the record does not already hold for this field,
+     * since the theme acts on those ids without checking which record or field they belong to.
+     */
+    public static function scope_field_row_ids( $post_type, $post_id, string $field_key, string $id_key, $values ): array {
+        if ( is_array( $values ) && isset( $values['values'] ) ) {
+            $values = $values['values'];
+        }
+        $post = !empty( $post_id ) ? DT_Posts::get_post( $post_type, (int) $post_id, false, false ) : [];
+        $known_ids = ( !is_wp_error( $post ) && is_array( $post[ $field_key ] ?? null ) ) ? array_map( 'strval', array_column( $post[ $field_key ], $id_key ) ) : [];
+
+        $scoped = [];
+        foreach ( is_array( $values ) ? $values : [] as $value ) {
+            if ( !is_array( $value ) ) {
+                continue;
+            }
+            $id = $value[ $id_key ] ?? null;
+            if ( !empty( $id ) && !in_array( (string) $id, $known_ids, true ) ) {
+                if ( !empty( $value['delete'] ) ) {
+                    continue;
+                }
+                unset( $value[ $id_key ] );
+            }
+            $scoped[] = $value;
+        }
+        return $scoped;
+    }
+
+    /**
      * The user a contact belongs to, only when the user's corresponds_to_contact option points back at it,
      * since the contact's corresponds_to_user meta is editable by anyone who can update the contact.
      */

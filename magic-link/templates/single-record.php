@@ -1183,10 +1183,13 @@ class Disciple_Tools_Magic_Links_Template_Single_Record extends DT_Magic_Url_Bas
                 case 'text':
                 case 'date':
                 case 'boolean':
-                case 'communication_channel':
                 case 'key_select':
                     $field = dt_recursive_sanitize_array( $field );
                     $updates[$field['id']] = $field['value'];
+                    break;
+                case 'communication_channel':
+                    $field = dt_recursive_sanitize_array( $field );
+                    $updates[$field['id']] = DT_ML_Helper::scope_field_row_ids( $this->post_type, $params['post_id'], $field['id'], 'key', $field['value'] ?? [] );
                     break;
                 case 'multi_select':
                     $field = dt_recursive_sanitize_array( $field );
@@ -1253,6 +1256,8 @@ class Disciple_Tools_Magic_Links_Template_Single_Record extends DT_Magic_Url_Bas
                         $locations[$field['id']]['values'][] = $entry;
                     }
 
+                    $locations[$field['id']]['values'] = DT_ML_Helper::scope_field_row_ids( $this->post_type, $params['post_id'], $field['id'], 'grid_meta_id', $locations[$field['id']]['values'] ?? [] );
+
                     // Package and append to global updates
                     if ( !empty( $locations[$field['id']]['values'] ) ){
                         $updates[$field['id']] = $locations[$field['id']];
@@ -1317,6 +1322,7 @@ class Disciple_Tools_Magic_Links_Template_Single_Record extends DT_Magic_Url_Bas
                                     ];
                                 }
                             }
+                            $links = DT_ML_Helper::scope_field_row_ids( $this->post_type, $params['post_id'], $field['id'], 'meta_id', $links );
                             if ( !empty( $links ) ) {
                                 $updates[$field['id']] = [
                                     'values' => $links,

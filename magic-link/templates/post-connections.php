@@ -396,7 +396,7 @@ class Disciple_Tools_Magic_Links_Template_Post_Connections extends DT_Magic_Url_
                     case 'communication_channel':
                     case 'link':
                         $updates[$field['id']] = [
-                            'values' => $field['value'],
+                            'values' => DT_ML_Helper::scope_field_row_ids( $this->record_post_type, $params['post_id'], $field['id'], $field['type'] === 'link' ? 'meta_id' : 'key', $field['value'] ),
                             'force_values' => true,
                         ];
                         break;
