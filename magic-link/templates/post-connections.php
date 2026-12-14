@@ -539,9 +539,12 @@ class Disciple_Tools_Magic_Links_Template_Post_Connections extends DT_Magic_Url_
 
         $this->post = DT_Posts::get_post( $this->post_type, $params['parts']['post_id'], true, false );
 
+        // Search names only and sort only by the layout's options, so the query can't match or order on hidden fields.
+        $sort = in_array( $params['sort'] ?? '', array_column( ( new Disciple_Tools_Magic_Links_Layout_List_Detail() )->sort_options, 'value' ), true ) ? $params['sort'] : 'name';
         $sorted_items = DT_Posts::list_posts( $this->record_post_type, [
             'text' => $params['text'],
-            'sort' => $params['sort'],
+            'fields_to_search' => [ 'name' ],
+            'sort' => $sort,
             'limit' => 1000,
             'fields' => [
                 $this->get_query_fields( $params['parts']['post_id'] )
