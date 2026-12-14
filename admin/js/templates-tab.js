@@ -456,7 +456,7 @@ jQuery(function ($) {
     // Iterate fields array and append corresponding options
     if (fields) {
       $.each(sort_by_field_name(fields), function (idx, field) {
-        fields_select.append(`<option value="${field['id']}">${field['name']}</option>`);
+        fields_select.append(`<option value="${window.lodash.escape(field['id'])}">${esc_stored_text(field['name'])}</option>`);
       });
     }
   }
@@ -488,9 +488,18 @@ jQuery(function ($) {
     // Iterate fields array and append corresponding options
     if (fields_filtered) {
       $.each(sort_by_field_name(fields_filtered), function (idx, field) {
-        fields_select.append(`<option value="${field['id']}">${field['name']}</option>`);
+        fields_select.append(`<option value="${window.lodash.escape(field['id'])}">${esc_stored_text(field['name'])}</option>`);
       });
     }
+  }
+
+  // Stored labels and names may hold HTML entities: read them as text, then escape for markup.
+  function decode_stored_text(value) {
+    return new DOMParser().parseFromString(String(value ?? ''), 'text/html').documentElement.textContent;
+  }
+
+  function esc_stored_text(value) {
+    return window.lodash.escape(decode_stored_text(value));
   }
 
   function sort_by_field_name(fields) {
@@ -664,7 +673,7 @@ jQuery(function ($) {
     $('#ml_main_col_selected_fields_sortable_field_dialog_table').find('tbody tr input').each(function (idx, input) {
       $(input).val('');
       if (translations[$(input).data('language')]) {
-        $(input).val($('<div>').html(translations[$(input).data('language')]['translation']).text());
+        $(input).val(decode_stored_text(translations[$(input).data('language')]['translation']));
       }
     });
 
@@ -724,7 +733,7 @@ jQuery(function ($) {
     $('#ml_main_col_selected_fields_sortable_field_dialog_table').find('tbody tr input').each(function (idx, input) {
       $(input).val('');
       if (translations[$(input).data('language')]) {
-        $(input).val($('<div>').html(translations[$(input).data('language')]['translation']).text());
+        $(input).val(decode_stored_text(translations[$(input).data('language')]['translation']));
       }
     });
 
@@ -787,8 +796,8 @@ jQuery(function ($) {
 
     return `
         <div class="ui-state-default" style="margin-bottom: 10px; background: #FFFFFF;">
-            <input id="ml_main_col_selected_fields_sortable_field_id" type="hidden" value="${field_id}"/>
-            <input id="ml_main_col_selected_fields_sortable_field_type" type="hidden" value="${field_type}"/>
+            <input id="ml_main_col_selected_fields_sortable_field_id" type="hidden" value="${window.lodash.escape(field_id)}"/>
+            <input id="ml_main_col_selected_fields_sortable_field_type" type="hidden" value="${window.lodash.escape(field_type)}"/>
             <table class="widefat striped">
                 <tbody>
                 <tr>
@@ -800,7 +809,7 @@ jQuery(function ($) {
                     </td>
                     <td style="vertical-align: middle;">
                         <input id="ml_main_col_selected_fields_sortable_field_label" style="min-width: 100%;"
-                               type="text" value="${field_label}" ${label_disabled_html}/>
+                               type="text" value="${esc_stored_text(field_label)}" ${label_disabled_html}/>
                     </td>
                     <td style="text-align: right;">
                         ${field_readonly_html}
@@ -820,9 +829,9 @@ jQuery(function ($) {
   function build_translation_button_html(field_id, field_label, field_type, field_translations, disabled_html) {
     return `
       <button type="submit"
-      data-field_id="${field_id}"
-      data-field_label="${field_label}"
-      data-field_type="${field_type}"
+      data-field_id="${window.lodash.escape(field_id)}"
+      data-field_label="${esc_stored_text(field_label)}"
+      data-field_type="${window.lodash.escape(field_type)}"
       data-field_translations="${encodeURIComponent(JSON.stringify(field_translations))}"
       class="button float-right connected-sortable-fields-translate-but" ${disabled_html}>
           <img style="height: 15px; vertical-align: middle;" src="${window.lodash.escape(window.dt_magic_links.dt_languages_icon)}" />
