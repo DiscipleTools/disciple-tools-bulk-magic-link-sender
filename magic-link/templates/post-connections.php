@@ -482,7 +482,7 @@ class Disciple_Tools_Magic_Links_Template_Post_Connections extends DT_Magic_Url_
         // Next, any identified custom fields, are to be added as comments
         foreach ( $params['fields']['custom'] ?? [] as $field ) {
             $field = dt_recursive_sanitize_array( $field );
-            if ( ! empty( $field['value'] ) ) {
+            if ( ! empty( $field['value'] ) && ! empty( DT_ML_Helper::template_custom_field( $this->template, $field['id'] ?? null ) ) ) {
                 $updated_comment = DT_Posts::add_post_comment( $updated_post['post_type'], $updated_post['ID'], $field['value'], 'comment', [], false );
                 if ( empty( $updated_comment ) || is_wp_error( $updated_comment ) ) {
                     return [
@@ -494,8 +494,8 @@ class Disciple_Tools_Magic_Links_Template_Post_Connections extends DT_Magic_Url_
         }
 
         // Next, dispatch submission notification, accordingly; always send by default.
-        if ( isset( $params['send_submission_notifications'] ) && $params['send_submission_notifications'] && isset( $updated_post['assigned_to'], $updated_post['assigned_to']['id'], $updated_post['assigned_to']['display'] ) ) {
-            $default_comment = sprintf( __( '%s Updates Submitted', 'disciple_tools' ), $params['template_name'] );
+        if ( isset( $params['send_submission_notifications'] ) && $params['send_submission_notifications'] && ( $this->template['send_submission_notifications'] ?? true ) && isset( $updated_post['assigned_to'], $updated_post['assigned_to']['id'], $updated_post['assigned_to']['display'] ) ) {
+            $default_comment = sprintf( __( '%s Updates Submitted', 'disciple_tools' ), $this->template['name'] ?? '' );
             $submission_comment = '@[' . $updated_post['assigned_to']['display'] . '](' . $updated_post['assigned_to']['id'] . ') ' . $default_comment;
             DT_Posts::add_post_comment( $updated_post['post_type'], $updated_post['ID'], $submission_comment, 'comment', [], false );
         }

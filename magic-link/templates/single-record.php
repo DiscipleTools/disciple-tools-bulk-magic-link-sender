@@ -1393,7 +1393,8 @@ class Disciple_Tools_Magic_Links_Template_Single_Record extends DT_Magic_Url_Bas
         // Handle custom fields by saving them as comments
         $custom_field_comments = [];
         foreach ( $params['fields']['custom'] ?? [] as $field ) {
-            if ( !empty( $field['value'] ) ) {
+            $template_field = DT_ML_Helper::template_custom_field( $this->template, $field['id'] ?? null );
+            if ( !empty( $template_field ) && !empty( $field['value'] ) ) {
                 // Use appropriate sanitization based on field type
                 if ( isset( $field['field_type'] ) && $field['field_type'] === 'textarea' ) {
                     $sanitized_value = sanitize_textarea_field( $field['value'] );
@@ -1402,16 +1403,8 @@ class Disciple_Tools_Magic_Links_Template_Single_Record extends DT_Magic_Url_Bas
                 }
 
                 // Get field label from template configuration
-                $field_label = $field['id']; // Default to ID if label not found
-                if ( isset( $this->template['fields'] ) && is_array( $this->template['fields'] ) ) {
-                    foreach ( $this->template['fields'] as $template_field ) {
-                        if ( (int) $template_field['id'] === $field['id'] && $template_field['type'] === 'custom' ) {
-                            // Support custom field label translations; or simply default to initial label entry.
-                            $field_label = ( ! empty( $template_field['translations'] ) && isset( $template_field['translations'][ determine_locale() ] ) ) ? $template_field['translations'][ determine_locale() ]['translation'] : $template_field['label'];
-                            break;
-                        }
-                    }
-                }
+                // Support custom field label translations; or simply default to initial label entry.
+                $field_label = ( ! empty( $template_field['translations'] ) && isset( $template_field['translations'][ determine_locale() ] ) ) ? $template_field['translations'][ determine_locale() ]['translation'] : ( $template_field['label'] ?? $template_field['id'] );
 
                 $comment = $field_label . ': ' . $sanitized_value;
                 $created_comment = DT_Posts::add_post_comment( $updated_post['post_type'], $updated_post['ID'], $comment, 'comment', [], false );
@@ -1426,8 +1419,8 @@ class Disciple_Tools_Magic_Links_Template_Single_Record extends DT_Magic_Url_Bas
         }
 
         // Next, dispatch submission notification, accordingly; always send by default.
-        if ( $params['send_submission_notifications'] && isset( $updated_post['assigned_to'], $updated_post['assigned_to']['id'], $updated_post['assigned_to']['display'] ) ) {
-            $default_comment = sprintf( __( '%s Updates Submitted', 'disciple_tools' ), $params['template_name'] );
+        if ( ( $this->template['send_submission_notifications'] ?? true ) && isset( $updated_post['assigned_to'], $updated_post['assigned_to']['id'], $updated_post['assigned_to']['display'] ) ) {
+            $default_comment = sprintf( __( '%s Updates Submitted', 'disciple_tools' ), $this->template['name'] ?? '' );
             $submission_comment = '@[' . $updated_post['assigned_to']['display'] . '](' . $updated_post['assigned_to']['id'] . ') ' . $default_comment;
             DT_Posts::add_post_comment( $updated_post['post_type'], $updated_post['ID'], $submission_comment, 'comment', [], false );
         }

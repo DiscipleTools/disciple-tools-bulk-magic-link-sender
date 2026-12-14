@@ -110,6 +110,18 @@ class Disciple_Tools_Magic_Links_Helper
     }
 
     /**
+     * The template's enabled custom field with this id, or null.
+     */
+    public static function template_custom_field( $template, $field_id ) {
+        foreach ( $template['fields'] ?? [] as $template_field ) {
+            if ( isset( $template_field['id'], $template_field['type'] ) && $template_field['type'] === 'custom' && !empty( $template_field['enabled'] ) && is_scalar( $field_id ) && (string) $template_field['id'] === (string) $field_id ) {
+                return $template_field;
+            }
+        }
+        return null;
+    }
+
+    /**
      * Drops channel keys, link meta ids and location grid meta ids the record does not already hold for this field,
      * since the theme acts on those ids without checking which record or field they belong to.
      */
