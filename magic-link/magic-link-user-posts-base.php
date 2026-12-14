@@ -1493,28 +1493,16 @@ abstract class Disciple_Tools_Magic_Links_Magic_User_Posts_Base extends DT_Magic
         return ! is_wp_error( $posts ) && in_array( (int) $post_id, array_map( 'intval', array_column( $posts['posts'] ?? [], 'ID' ) ), true );
     }
 
-    public function get_post( WP_REST_Request $request ) {
-        $params = $request->get_params();
-        if ( ! isset( $params['post_id'], $params['parts'], $params['action'], $params['comment_count'], $params['sys_type'] ) ) {
-            return new WP_Error( __METHOD__, 'Missing parameters', [ 'status' => 400 ] );
-        }
-
-        // Sanitize and fetch user/post id
-        $params = dt_recursive_sanitize_array( $params );
-
-        // Update logged-in user state if required accordingly, based on their sys_type
-        if ( ! is_user_logged_in() ) {
-            $link_user_id = DT_ML_Helper::verified_link_user_id( $request, $this->root );
-            $this->update_user_logged_in_state( $link_user_id ? 'wp_user' : 'post', $link_user_id );
-        }
-
-        $this->determine_language_locale( $params['parts'] );
-
-        // Source type fields accordingly, based on detected instance_id.
+    /**
+     * The form fields a request's link shows and whether its connection fields are on: the link object's settings,
+     * or the app's default fields for keys without one.
+     */
+    private function link_form_settings( WP_REST_Request $request, $params ): array {
+        // Source type fields accordingly, based on the verified instance_id.
         $type_fields = [];
         $connections_enabled = false;
-        if ( ! empty( $params['parts']['instance_id'] ) ) {
-            $link_obj = Disciple_Tools_Bulk_Magic_Link_Sender_API::fetch_option_link_obj( $params['parts']['instance_id'] );
+        $link_obj = DT_ML_Helper::verified_link_obj( $request, $this->root );
+        if ( ! empty( $link_obj ) ) {
             $type_fields = ! empty( $link_obj->type_fields ) ? $link_obj->type_fields : [];
             $connections_enabled = isset( $link_obj->type_config->enable_connection_fields ) && $link_obj->type_config->enable_connection_fields;
         }
@@ -1541,6 +1529,43 @@ abstract class Disciple_Tools_Magic_Links_Magic_User_Posts_Base extends DT_Magic
             }
         }
 
+        $type_fields = json_decode( json_encode( $type_fields ), true );
+        $enabled_fields = [];
+        foreach ( $type_fields as $type_field ) {
+            if ( isset( $type_field['id'] ) && ! empty( $type_field['enabled'] ) && ( ( $type_field['type'] ?? '' ) !== 'connection' || $connections_enabled ) ) {
+                $enabled_fields[] = $type_field['id'];
+            }
+        }
+
+        return [
+            'link_obj' => $link_obj,
+            'type_fields' => $type_fields,
+            'enabled_fields' => $enabled_fields,
+            'connections_enabled' => $connections_enabled,
+        ];
+    }
+
+    public function get_post( WP_REST_Request $request ) {
+        $params = $request->get_params();
+        if ( ! isset( $params['post_id'], $params['parts'], $params['action'], $params['comment_count'], $params['sys_type'] ) ) {
+            return new WP_Error( __METHOD__, 'Missing parameters', [ 'status' => 400 ] );
+        }
+
+        // Sanitize and fetch user/post id
+        $params = dt_recursive_sanitize_array( $params );
+
+        // Update logged-in user state if required accordingly, based on their sys_type
+        if ( ! is_user_logged_in() ) {
+            $link_user_id = DT_ML_Helper::verified_link_user_id( $request, $this->root );
+            $this->update_user_logged_in_state( $link_user_id ? 'wp_user' : 'post', $link_user_id );
+        }
+
+        $this->determine_language_locale( $params['parts'] );
+
+        $form_settings = $this->link_form_settings( $request, $params );
+        $type_fields = $form_settings['type_fields'];
+        $connections_enabled = $form_settings['connections_enabled'];
+
         if ( $params['post_id'] > 0 && ! $this->is_listed_post( $params['post_id'], $params ) ) {
             return [ 'success' => false ];
         }
@@ -1565,8 +1590,14 @@ abstract class Disciple_Tools_Magic_Links_Magic_User_Posts_Base extends DT_Magic
             $response['form_html'] = ob_get_clean();
 
             $response['success']  = true;
-            $response['post']     = $post;
-            $response['comments'] = !empty( $params['post_id'] ) ? DT_Posts::get_post_comments( $this->sub_post_type, $params['post_id'], false, 'all', [ 'number' => $params['comment_count'] ] ) : null;
+            $enabled_fields = $form_settings['enabled_fields'];
+            if ( array_intersect( [ 'location_grid', 'location_grid_meta' ], $enabled_fields ) ) {
+                $enabled_fields[] = 'location_grid_meta';
+            }
+            $comment_count = min( max( 0, (int) $params['comment_count'] ), 2 );
+
+            $response['post']     = array_intersect_key( $post, array_flip( array_merge( [ 'ID', 'post_type', 'name' ], $enabled_fields ) ) );
+            $response['comments'] = ( !empty( $params['post_id'] ) && $comment_count > 0 && in_array( 'comments', $enabled_fields, true ) ) ? DT_Posts::get_post_comments( $this->sub_post_type, $params['post_id'], false, 'all', [ 'number' => $comment_count ] ) : null;
         } else {
             $response['success'] = false;
         }
@@ -1591,9 +1622,22 @@ abstract class Disciple_Tools_Magic_Links_Magic_User_Posts_Base extends DT_Magic
 
         $updates = [];
         $comments = [];
+        $form_settings = $this->link_form_settings( $request, $params );
+        $field_settings = DT_Posts::get_post_field_settings( $this->sub_post_type );
 
         // First, capture and package incoming DT field values
         foreach ( $params['fields'] ?? [] as $field ) {
+            // Only the fields the link's form shows, with their own field type
+            if ( ! is_array( $field ) || ! isset( $field['id'] ) || ! in_array( $field['id'], $form_settings['enabled_fields'], true ) ) {
+                continue;
+            }
+            if ( $field['id'] !== 'comments' ) {
+                if ( ! isset( $field_settings[ $field['id'] ] ) ) {
+                    continue;
+                }
+                $field['type'] = $field_settings[ $field['id'] ]['type'];
+            }
+
             // Comments are handled separately, so pull them out and handle later
             if ( $field['id'] == 'comments' ) {
                 $comments[] = $field['value'];
@@ -1644,7 +1688,7 @@ abstract class Disciple_Tools_Magic_Links_Magic_User_Posts_Base extends DT_Magic
                         }
                         // if this is a new post
                         if ( empty( $entry['value'] ) ) {
-                            $new_post = DT_Posts::create_post( $field['post_type'], [
+                            $new_post = DT_Posts::create_post( $field_settings[ $field['id'] ]['post_type'], [
                                 'name' => $connection['label'],
                             ], true );
                             if ( !empty( $new_post ) && key_exists( 'ID', $new_post ) ) {
@@ -1731,6 +1775,14 @@ abstract class Disciple_Tools_Magic_Links_Magic_User_Posts_Base extends DT_Magic
 
         // Update specified post record
         if ( empty( $params['post_id'] ) ) {
+            if ( ! DT_ML_Helper::link_obj_supports_create( $form_settings['link_obj'] ) ) {
+                return [
+                    'id' => 0,
+                    'success' => false,
+                    'message' => 'Unable to update record details!'
+                ];
+            }
+
             // if ID is empty ("0", 0, or generally falsy), create a new post
             // Assign new item to parent post record.
             if ( isset( $params['parts']['post_id'] ) ) {
@@ -1794,11 +1846,7 @@ abstract class Disciple_Tools_Magic_Links_Magic_User_Posts_Base extends DT_Magic
         $this->determine_language_locale( $params['parts'] );
 
         // Fetch parent link object.
-        if ( isset( $params['link_obj_id'] ) ) {
-            $link_obj = Disciple_Tools_Bulk_Magic_Link_Sender_API::fetch_option_link_obj( $params['link_obj_id'] );
-        } else {
-            $link_obj = null;
-        }
+        $link_obj = DT_ML_Helper::verified_link_obj( $request, $this->root );
 
         // get available post options for current field
         $options = [];

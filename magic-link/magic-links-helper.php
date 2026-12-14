@@ -160,6 +160,29 @@ class Disciple_Tools_Magic_Links_Helper
         return (int) $parts['post_id'];
     }
 
+    /**
+     * The link object a user-app key was issued under, from the verified parts; null for keys without one.
+     */
+    public static function verified_link_obj( WP_REST_Request $request, string $root ) {
+        $parts = ( new DT_Magic_URL( $root ) )->verify_rest_endpoint_permissions_on_post( $request, true );
+        $instance_id = is_array( $parts ) ? ( $parts['instance_id'] ?? '' ) : '';
+        if ( empty( $instance_id ) ) {
+            return null;
+        }
+        $link_obj = Disciple_Tools_Bulk_Magic_Link_Sender_API::fetch_option_link_obj( $instance_id );
+        return empty( (array) $link_obj ) ? null : $link_obj;
+    }
+
+    /**
+     * Whether a link lets its holder create records, matching the app pages' "Add New" button.
+     */
+    public static function link_obj_supports_create( $link_obj ): bool {
+        if ( empty( $link_obj ) || !isset( $link_obj->type_config ) ) {
+            return true;
+        }
+        return !empty( $link_obj->type_config->supports_create );
+    }
+
     public static function update_user_logged_in_state() {
         wp_set_current_user( 0 );
         $current_user = wp_get_current_user();
