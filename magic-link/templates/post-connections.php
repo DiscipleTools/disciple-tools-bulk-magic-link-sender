@@ -214,12 +214,13 @@ class Disciple_Tools_Magic_Links_Template_Post_Connections extends DT_Magic_Url_
 
                         $params = $request->get_params();
 
-                        $permissions = $this->check_permissions( $params['parts']['post_id'], $params['post_id'] );
-                        if ( !$permissions ) {
+                        // Verify the key before running the connection query, so a keyless request learns nothing from it.
+                        $parts = $magic->verify_rest_endpoint_permissions_on_post( $request, true );
+                        if ( empty( $parts ) || !isset( $params['post_id'] ) ) {
                             return false;
                         }
 
-                        return $magic->verify_rest_endpoint_permissions_on_post( $request );
+                        return $this->check_permissions( $parts['post_id'], $params['post_id'] );
                     },
                 ],
             ]
@@ -234,12 +235,13 @@ class Disciple_Tools_Magic_Links_Template_Post_Connections extends DT_Magic_Url_
 
                         $params = $request->get_params();
 
-                        $permissions = $this->check_permissions( $params['parts']['post_id'], $params['post_id'] );
-                        if ( !$permissions ) {
+                        // Verify the key before running the connection query, so a keyless request learns nothing from it.
+                        $parts = $magic->verify_rest_endpoint_permissions_on_post( $request, true );
+                        if ( empty( $parts ) || !isset( $params['post_id'] ) ) {
                             return false;
                         }
 
-                        return $magic->verify_rest_endpoint_permissions_on_post( $request );
+                        return $this->check_permissions( $parts['post_id'], $params['post_id'] );
                     },
                 ],
             ]
@@ -254,12 +256,13 @@ class Disciple_Tools_Magic_Links_Template_Post_Connections extends DT_Magic_Url_
 
                         $params = $request->get_params();
 
-                        $permissions = $this->check_permissions( $params['parts']['post_id'], $params['post_id'] );
-                        if ( !$permissions ) {
+                        // Verify the key before running the connection query, so a keyless request learns nothing from it.
+                        $parts = $magic->verify_rest_endpoint_permissions_on_post( $request, true );
+                        if ( empty( $parts ) || !isset( $params['post_id'] ) ) {
                             return false;
                         }
 
-                        return $magic->verify_rest_endpoint_permissions_on_post( $request );
+                        return $this->check_permissions( $parts['post_id'], $params['post_id'] );
                     },
                 ],
             ]
@@ -274,12 +277,13 @@ class Disciple_Tools_Magic_Links_Template_Post_Connections extends DT_Magic_Url_
 
                         $params = $request->get_params();
 
-                        $permissions = $this->check_permissions( $params['parts']['post_id'], $params['post_id'] );
-                        if ( !$permissions ) {
+                        // Verify the key before running the connection query, so a keyless request learns nothing from it.
+                        $parts = $magic->verify_rest_endpoint_permissions_on_post( $request, true );
+                        if ( empty( $parts ) || !isset( $params['post_id'] ) ) {
                             return false;
                         }
 
-                        return $magic->verify_rest_endpoint_permissions_on_post( $request );
+                        return $this->check_permissions( $parts['post_id'], $params['post_id'] );
                     },
                 ],
             ]
@@ -295,12 +299,19 @@ class Disciple_Tools_Magic_Links_Template_Post_Connections extends DT_Magic_Url_
 
         //set query fields to search for our post_id
         //get related records that have our query fields
+        $query_fields = $this->get_query_fields( $post_id );
+        if ( empty( $query_fields ) ) {
+            return false;
+        }
         $this->items = DT_Posts::list_posts( $this->record_post_type, [
             'limit' => 1000,
             'fields' => [
-                $this->get_query_fields( $post_id )
+                $query_fields
             ]
         ], false );
+        if ( is_wp_error( $this->items ) ) {
+            return false;
+        }
 
         //return true if the post_id in the request is in the list
         foreach ( $this->items['posts'] as $item ) {
