@@ -322,7 +322,7 @@ class Disciple_Tools_Magic_Links_Template_Post_Connections extends DT_Magic_Url_
             DT_ML_Helper::update_user_logged_in_state();
         }
 
-        if ( $params['post_type'] !== $this->record_post_type ) {
+        if ( $params['post_type'] !== $this->record_post_type || ( !empty( $params['post_id'] ) && get_post_type( (int) $params['post_id'] ) !== $this->record_post_type ) ) {
             return [ 'success' => false ];
         }
 
@@ -362,7 +362,7 @@ class Disciple_Tools_Magic_Links_Template_Post_Connections extends DT_Magic_Url_
             DT_ML_Helper::update_user_logged_in_state();
         }
 
-        if ( $params['post_type'] !== $this->record_post_type ) {
+        if ( $params['post_type'] !== $this->record_post_type || ( !empty( $params['post_id'] ) && get_post_type( (int) $params['post_id'] ) !== $this->record_post_type ) ) {
             return [
                 'success' => false,
             ];
@@ -508,7 +508,11 @@ class Disciple_Tools_Magic_Links_Template_Post_Connections extends DT_Magic_Url_
             DT_ML_Helper::update_user_logged_in_state();
         }
 
-        $post = DT_Posts::get_post( $params['post_type'], $params['post_id'], false, false );
+        if ( get_post_type( (int) $params['post_id'] ) !== $this->record_post_type ) {
+            return [ 'success' => false ];
+        }
+
+        $post = DT_Posts::get_post( $this->record_post_type, $params['post_id'], false, false );
         //$params['comment']
         DT_Posts::add_post_comment( $post['post_type'], $post['ID'], $params['comment'], 'comment', [], false );
 

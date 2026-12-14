@@ -1091,6 +1091,30 @@ class Disciple_Tools_Magic_Links_Template_Single_Record extends DT_Magic_Url_Bas
         ];
     }
 
+    /**
+     * The link's own record; list templates also reach the records sub-assigned to it or assigned to its user.
+     */
+    private function record_in_scope( $post_id, $token_post_id ): bool {
+        if ( !is_scalar( $post_id ) || !is_scalar( $token_post_id ) || get_post_type( (int) $post_id ) !== $this->post_type ){
+            return false;
+        }
+        if ( (string) $post_id === (string) $token_post_id ){
+            return true;
+        }
+        if ( ( $this->template['type'] ?? '' ) !== 'list-sub-assigned-contacts' ){
+            return false;
+        }
+        $post = DT_Posts::get_post( $this->post_type, (int) $post_id, false, false );
+        if ( is_wp_error( $post ) ){
+            return false;
+        }
+        if ( in_array( (int) $token_post_id, array_column( $post['subassigned'] ?? [], 'ID' ), true ) ){
+            return true;
+        }
+        $user_id = DT_ML_Helper::contact_user_id( $token_post_id );
+        return $user_id && (int) ( $post['assigned_to']['id'] ?? 0 ) === $user_id;
+    }
+
     public function get_post( WP_REST_Request $request ){
         $params = $request->get_params();
         if ( !isset( $params['post_type'], $params['post_id'], $params['parts'], $params['action'], $params['comment_count'] ) ){
@@ -1112,22 +1136,11 @@ class Disciple_Tools_Magic_Links_Template_Single_Record extends DT_Magic_Url_Bas
         // Fetch corresponding post record
         $response = [];
         if ( $params['post_id'] > 0 ){
-            $post = DT_Posts::get_post( $params['post_type'], $params['post_id'], false, false );
-            $verified = false;
-            if ( $params['post_id'] === $params['parts']['post_id'] ){
-                $verified = true;
-            } else if ( in_array( (int) $params['parts']['post_id'], array_column( $post['subassigned'] ?? [], 'ID' ), true ) ){
-                $verified = true;
-            } else {
-                $user_id = DT_ML_Helper::contact_user_id( $params['parts']['post_id'] );
-                if ( $user_id && (int) ( $post['assigned_to']['id'] ?? 0 ) === $user_id ){
-                    $verified = true;
-                }
-            }
-            if ( !$verified ){
+            if ( !$this->record_in_scope( $params['post_id'], $params['parts']['post_id'] ) ){
                 $response['success'] = false;
                 return $response;
             }
+            $post = DT_Posts::get_post( $params['post_type'], $params['post_id'], false, false );
         } else {
             $post = [
                 'ID' => 0,
@@ -1361,19 +1374,7 @@ class Disciple_Tools_Magic_Links_Template_Single_Record extends DT_Magic_Url_Bas
 
             $updated_post = DT_Posts::create_post( $params['post_type'], $updates, false, false );
         } else {
-            $post = DT_Posts::get_post( $params['post_type'], $params['post_id'], false, false );
-            $verified = false;
-            if ( $params['post_id'] === $params['parts']['post_id'] ){
-                $verified = true;
-            } else if ( in_array( (int) $params['parts']['post_id'], array_column( $post['subassigned'] ?? [], 'ID' ), true ) ){
-                $verified = true;
-            } else {
-                $user_id = DT_ML_Helper::contact_user_id( $params['parts']['post_id'] );
-                if ( $user_id && (int) ( $post['assigned_to']['id'] ?? 0 ) === $user_id ){
-                    $verified = true;
-                }
-            }
-            if ( $verified ){
+            if ( $this->record_in_scope( $params['post_id'], $params['parts']['post_id'] ) ){
                 $updated_post = DT_Posts::update_post( $params['post_type'], $params['post_id'], $updates, false, false );
             }
         }
