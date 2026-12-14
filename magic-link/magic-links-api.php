@@ -438,6 +438,16 @@ class Disciple_Tools_Bulk_Magic_Link_Sender_API {
         // Do we have a match?
         if ( isset( $option_link_objs->{$link_obj_id} ) ) {
 
+            // Revoke the links issued under this object, with their expiration records
+            $link_obj = $option_link_objs->{$link_obj_id};
+            $magic_key = self::generate_magic_link_type_key( $link_obj );
+            self::update_magic_links( $link_obj, $link_obj->assigned ?? [], true );
+            foreach ( $link_obj->assigned ?? [] as $assigned ) {
+                if ( ! empty( $magic_key ) && isset( $assigned->dt_id, $assigned->sys_type ) ) {
+                    self::delete_link_expiration_from_meta( $magic_key, $assigned->dt_id, $assigned->sys_type );
+                }
+            }
+
             // Remove link object from options
             unset( $option_link_objs->{$link_obj_id} );
 
@@ -907,6 +917,14 @@ Thanks!';
 
         $sys_type = ( $post_type === 'user' ) ? 'wp_user' : 'post';
         $id = (int) $post_id;
+
+        // A disabled or expired link object revokes every link issued under it, whatever each recipient's own expiry says.
+        if ( ! empty( $link_obj_id ) ) {
+            $link_obj = self::fetch_option_link_obj( $link_obj_id );
+            if ( isset( $link_obj->enabled, $link_obj->never_expires, $link_obj->expires ) && ( ( $link_obj->enabled === false ) || self::has_obj_expired( $link_obj->never_expires, $link_obj->expires ) ) ) {
+                return false;
+            }
+        }
 
         // STEP 1: Independent expiration from post_meta / user_option.
         $expiration_data = self::fetch_link_expiration_from_meta( $meta_key, $id, $sys_type );
