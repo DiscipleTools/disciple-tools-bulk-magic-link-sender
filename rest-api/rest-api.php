@@ -287,12 +287,6 @@ class Disciple_Tools_Bulk_Magic_Link_Sender_Endpoints {
             $link_obj->assigned = $assigned;
             Disciple_Tools_Bulk_Magic_Link_Sender_API::update_option_link_obj( $link_obj );
 
-            // Ensure current user has sufficient capabilities/roles for the tasks ahead!
-            $current_user = wp_get_current_user();
-            if ( ! empty( $current_user ) && ! is_wp_error( $current_user ) && ! current_user_can( 'access_contacts' ) ) {
-                $current_user->add_role( 'access_contacts' );
-            }
-
             // Return original assigned array + updated users, teams & groups
             $response['success']   = true;
             $response['message']   = 'User links management action[' . $params['action'] . '] successfully executed.';

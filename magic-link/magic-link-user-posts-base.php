@@ -1068,14 +1068,14 @@ abstract class Disciple_Tools_Magic_Links_Magic_User_Posts_Base extends DT_Magic
             <?php
             $icon = null;
             if ( isset( $fields[$field_key]['icon'] ) && !empty( $fields[$field_key]['icon'] ) ) {
-                $icon = 'icon=' . esc_attr( $fields[$field_key]['icon'] );
+                $icon = 'icon="' . esc_attr( $fields[$field_key]['icon'] ) . '"';
             }
 
             $shared_attributes = '
                   id="' . esc_attr( $display_field_id ) . '"
                   name="' . esc_attr( $field_key ) .'"
                   label="' . esc_attr( $fields[$field_key]['name'] ) . '"
-                  ' . esc_html( $icon ) . '
+                  ' . $icon . '
                   ' . esc_html( $required_tag ) . '
                   ' . esc_html( $disabled ) . '
                   ' . ( $is_private ? 'private privateLabel=' . esc_attr( _x( "Private Field: Only I can see it\'s content", 'disciple_tools' ) ) : null ) . '
@@ -1274,8 +1274,8 @@ abstract class Disciple_Tools_Magic_Links_Magic_User_Posts_Base extends DT_Magic
                             $post_field_type = $post_field['type'];
 
                             // Generate hidden values to assist downstream processing
-                            $hidden_values_html = '<input class="form_content_table_field_id" type="hidden" value="' . $field['id'] . '">';
-                            $hidden_values_html .= '<input class="form_content_table_field_type" type="hidden" value="' . $post_field_type . '">';
+                            $hidden_values_html = '<input class="form_content_table_field_id" type="hidden" value="' . esc_attr( $field['id'] ) . '">';
+                            $hidden_values_html .= '<input class="form_content_table_field_type" type="hidden" value="' . esc_attr( $post_field_type ) . '">';
                             $hidden_values_html .= '<input class="form_content_table_field_meta" type="hidden" value="">';
 
                             // Capture rendered field html

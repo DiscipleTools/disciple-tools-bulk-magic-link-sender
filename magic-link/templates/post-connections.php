@@ -533,14 +533,14 @@ class Disciple_Tools_Magic_Links_Template_Post_Connections extends DT_Magic_Url_
             DT_ML_Helper::update_user_logged_in_state();
         }
 
-        $this->post = DT_Posts::get_post( $this->post_type, $params['post_id'], true, false );
+        $this->post = DT_Posts::get_post( $this->post_type, $params['parts']['post_id'], true, false );
 
         $sorted_items = DT_Posts::list_posts( $this->record_post_type, [
             'text' => $params['text'],
             'sort' => $params['sort'],
             'limit' => 1000,
             'fields' => [
-                $this->get_query_fields( $params['post_id'] )
+                $this->get_query_fields( $params['parts']['post_id'] )
             ]
         ], false );
 
