@@ -1102,7 +1102,11 @@ Thanks!';
             }
             echo '<div class="preset-value-field-container" data-field-id="' . esc_attr( $field_key ) . '" style="margin-bottom: 1rem;">';
             if ( function_exists( 'render_field_for_display' ) ) {
-                render_field_for_display( $field_key, $field_settings, $post );
+                $display_post = $post;
+                if ( ( $field['type'] ?? '' ) === 'key_select' && is_string( $display_post[$field_key] ?? null ) ) {
+                    $display_post[$field_key] = [ 'key' => $display_post[$field_key] ];
+                }
+                render_field_for_display( $field_key, $field_settings, $display_post );
             } else {
                 echo '<p>Error: Field rendering function not found</p>';
             }

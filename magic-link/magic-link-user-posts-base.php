@@ -1794,7 +1794,7 @@ abstract class Disciple_Tools_Magic_Links_Magic_User_Posts_Base extends DT_Magic
             $updated_post = DT_Posts::update_post( $this->sub_post_type, $params['post_id'], $updates );
         }
         if ( empty( $updated_post ) || is_wp_error( $updated_post ) ) {
-            if ( is_wp_error( $updated_post ) ) {
+            if ( isset( $updated_post ) && is_wp_error( $updated_post ) ) {
                 dt_write_log( $updated_post );
             }
             return [

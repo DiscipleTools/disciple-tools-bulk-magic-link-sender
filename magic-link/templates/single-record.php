@@ -802,7 +802,7 @@ class Disciple_Tools_Magic_Links_Template_Single_Record extends DT_Magic_Url_Bas
                 <div class="cell center">
                     <h2 id="title">
                         <b>
-                            <?php echo esc_html( $has_title ? $this->adjust_template_title_translation( $this->template['title'], $this->template['title_translations'] ) : '' ); ?>
+                            <?php echo esc_html( $has_title ? $this->adjust_template_title_translation( $this->template['title'], $this->template['title_translations'] ?? [] ) : '' ); ?>
 
                             <button class="locale-button mdi mdi-web" onclick="document.getElementById('single-record-locale-modal')._openModal()"></button>
                         </b>
@@ -1316,7 +1316,7 @@ class Disciple_Tools_Magic_Links_Template_Single_Record extends DT_Magic_Url_Bas
                             $links = [];
                             foreach ( $field['value'] as $link ) {
                                 if ( !empty( $link['value'] ) ) {
-                                    if ( $link['delete'] ) {
+                                    if ( !empty( $link['delete'] ) ) {
                                         $links[] = [
                                             'value' => sanitize_text_field( $link['value'] ),
                                             'type' => sanitize_text_field( $link['type'] ?? '' ),

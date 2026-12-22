@@ -766,7 +766,7 @@ class Disciple_Tools_Magic_Links_Template_Create_Record extends DT_Magic_Url_Bas
                 <div class="cell center">
                     <h2 id="title">
                         <b>
-                            <?php echo esc_html( $has_title ? $this->adjust_template_title_translation( $this->template['title'], $this->template['title_translations'] ) : 'Create New ' . ucfirst( $this->record_type ) ); ?>
+                            <?php echo esc_html( $has_title ? $this->adjust_template_title_translation( $this->template['title'], $this->template['title_translations'] ?? [] ) : 'Create New ' . ucfirst( $this->record_type ) ); ?>
                         </b>
                     </h2>
                 </div>
@@ -856,7 +856,11 @@ class Disciple_Tools_Magic_Links_Template_Create_Record extends DT_Magic_Url_Bas
 
                                         // Check if function exists
                                         if ( function_exists( 'render_field_for_display' ) ) {
-                                            render_field_for_display( $field_id, $this->post_field_settings, $this->post, null, null, null, $options );
+                                            $display_post = $this->post;
+                                            if ( $field_type === 'key_select' && is_string( $display_post[$field_id] ?? null ) ) {
+                                                $display_post[$field_id] = [ 'key' => $display_post[$field_id] ];
+                                            }
+                                            render_field_for_display( $field_id, $this->post_field_settings, $display_post, null, null, null, $options );
                                         } else {
                                             echo '<p>Error: Field rendering function not found</p>';
                                         }
@@ -1096,7 +1100,7 @@ class Disciple_Tools_Magic_Links_Template_Create_Record extends DT_Magic_Url_Bas
                     break;
 
                 case 'boolean':
-                    if ( !empty( $field['value'] ) || $updates[$field['id']] ) {
+                    if ( !empty( $field['value'] ) || !empty( $updates[$field['id']] ) ) {
                         $updates[$field['id']] = $field['value'];
                     }
                     break;

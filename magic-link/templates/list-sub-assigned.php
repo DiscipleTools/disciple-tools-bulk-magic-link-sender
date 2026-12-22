@@ -35,7 +35,7 @@ class Disciple_Tools_Magic_Links_Template_List_Sub_Assigned extends Disciple_Too
                 <div class="cell center">
                     <h2 id="title">
                         <b>
-                            <?php echo esc_html( $has_title ? $this->adjust_template_title_translation( $this->template['title'], $this->template['title_translations'] ) : '' ); ?>
+                            <?php echo esc_html( $has_title ? $this->adjust_template_title_translation( $this->template['title'], $this->template['title_translations'] ?? [] ) : '' ); ?>
 
                             <button class="locale-button mdi mdi-web" onclick="document.getElementById('list-sub-assigned-locale-modal')._openModal()"></button>
                         </b>
